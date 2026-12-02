@@ -82,7 +82,6 @@ public class MyLoading : Grid
 
     private bool _isMouseDown;
     private ILoadingTrigger? _state;
-    private bool _suppressDefaultTracking;
 
     private Action? _unwatchTheme;
     private bool _useDefaultText = true;
@@ -644,7 +643,7 @@ public class MyLoading : Grid
             var brush = InnerState == LoadingState.Error
                 ? FeedbackTheme.GetBrush(this, "ColorBrushError", Brushes.Red)
                 : FeedbackTheme.GetBrush(this, "ColorBrush3", Brushes.DodgerBlue);
-            _foregroundBrush = brush as SolidColorBrush ?? new SolidColorBrush(Colors.Black);
+            _foregroundBrush = brush as SolidColorBrush ?? new SolidColorBrush((brush as ISolidColorBrush)?.Color ?? Colors.Black);
 
             // 只有画刷真的变化时才写自身属性，避免触发多余的属性变更与重入
             if (!ReferenceEquals(Foreground, _foregroundBrush))
@@ -686,14 +685,12 @@ public class MyLoading : Grid
 
         if (change.Property == TextProperty)
         {
-            if (!_suppressDefaultTracking)
-                _useDefaultText = false;
+            _useDefaultText = false;
             RefreshText();
         }
         else if (change.Property == TextErrorProperty)
         {
-            if (!_suppressDefaultTracking)
-                _useDefaultTextError = false;
+            _useDefaultTextError = false;
             RefreshText();
         }
         else if (change.Property == ForegroundProperty)
@@ -701,8 +698,7 @@ public class MyLoading : Grid
             if (_foregroundIsThemeOwned && ReferenceEquals(change.NewValue, _foregroundBrush))
                 return;
 
-            if (!_suppressDefaultTracking
-                && change.NewValue is SolidColorBrush brush
+            if (change.NewValue is SolidColorBrush brush
                 && !ReferenceEquals(brush, _foregroundBrush))
                 _foregroundIsThemeOwned = false;
             _ApplyThemeColors();

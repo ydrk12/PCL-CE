@@ -1565,6 +1565,13 @@
     <sys:String x:Key="Launch.Account.Auth.OAuth.CallbackHandleFailed">处理回调出错</sys:String>
     <sys:String x:Key="Launch.Account.Auth.OAuth.CallbackParseFailed">回调参数解析出错</sys:String>
     <sys:String x:Key="Launch.Account.Auth.OAuth.CallbackReadFailed">读取回调内容出错</sys:String>
+    <sys:String x:Key="Launch.Account.Auth.OAuth.Page.CloseBlocked">浏览器不允许此页面自行关闭，请手动关闭此标签页。</sys:String>
+    <sys:String x:Key="Launch.Account.Auth.OAuth.Page.ErrorTitle">出现错误</sys:String>
+    <sys:String x:Key="Launch.Account.Auth.OAuth.Page.Failed">授权失败，请返回启动器重试。</sys:String>
+    <sys:String x:Key="Launch.Account.Auth.OAuth.Page.StatusFetchFailed">获取授权结果失败（HTTP {0}）。</sys:String>
+    <sys:String x:Key="Launch.Account.Auth.OAuth.Page.Success">已完成登录授权，现在可以安全关闭浏览器窗口。</sys:String>
+    <sys:String x:Key="Launch.Account.Auth.OAuth.Page.Title">授权结果已返回</sys:String>
+    <sys:String x:Key="Launch.Account.Auth.OAuth.Page.Welcome">欢迎回来，{0}！</sys:String>
     <sys:String x:Key="Launch.Account.Auth.OAuth.ProfileFetchFailed">获取用户信息失败，请尝试重新登录</sys:String>
     <sys:String x:Key="Launch.Account.Auth.OAuthLogin">开始 OAuth 登录</sys:String>
     <sys:String x:Key="Launch.Account.Auth.Password">密码</sys:String>
@@ -1783,6 +1790,7 @@
     <sys:String x:Key="Launch.Skin.Cape.Name.MoonlightTrail">Moonlight Trail 披风</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.Pan">薄煎饼披风</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.PurpleHeart">紫色心形披风</sys:String>
+    <sys:String x:Key="Launch.Skin.Cape.Name.SnowGolem">雪傀儡披风</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.Translator">Crowdin 翻译者披风</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.TranslatorChinese">Crowdin 中文翻译者披风</sys:String>
     <sys:String x:Key="Launch.Skin.Cape.Name.Twisted">扭曲披风</sys:String>
@@ -3136,6 +3144,10 @@
     <sys:String x:Key="Setup.Misc.System.ImportSettings.SelectTitle">选择配置文件</sys:String>
     <sys:String x:Key="Setup.Misc.System.ImportSettings.Success.Message">配置导入成功！请重启 PCL CE 以应用配置……</sys:String>
     <sys:String x:Key="Setup.Misc.System.ImportSettings.Success.Restart">重启</sys:String>
+    <sys:String x:Key="Setup.Misc.System.ResetHints">重置提示状态</sys:String>
+    <sys:String x:Key="Setup.Misc.System.ResetHints.Title">重置确认</sys:String>
+    <sys:String x:Key="Setup.Misc.System.ResetHints.Message">是否要重置提示状态？该操作会重启 PCL 且不可撤销。</sys:String>
+    <sys:String x:Key="Setup.Misc.System.ResetHints.Confirm">确定并重启</sys:String>
     <sys:String x:Key="Setup.Misc.System.MaxLogLines">实时日志行数</sys:String>
     <sys:String x:Key="Setup.Misc.System.MaxLogLines.ToolTip">实时日志功能中最大显示行数，超过该值会自动删除旧的日志。</sys:String>
     <sys:String x:Key="Setup.Misc.System.MaxLogLines.Unlimited">无限制</sys:String>
@@ -3234,6 +3246,7 @@
     <sys:String x:Key="Setup.Ui.FeatureHide.SubInstance">子页面 实例设置</sys:String>
     <sys:String x:Key="Setup.Ui.FeatureHide.SubSetup">子页面 设置</sys:String>
     <sys:String x:Key="Setup.Ui.FeatureHide.SubTools">子页面 工具</sys:String>
+    <sys:String x:Key="Setup.Ui.FeatureHide.SubDownload">子页面 下载</sys:String>
     <sys:String x:Key="Setup.Ui.FeatureHide.TemporaryHint">按 F12 即可暂时关闭功能隐藏设置。千万别忘了，要不然设置就改不回来了……</sys:String>
     <sys:String x:Key="Setup.Ui.FeatureHide.Title">功能隐藏</sys:String>
     <sys:String x:Key="Setup.Ui.FeatureHide.TitleTemporarilyDisabled">功能隐藏（已暂时关闭，按 F12 以重新启用）</sys:String>
@@ -3251,6 +3264,7 @@
     <sys:String x:Key="Setup.Ui.FeatureHide.Item.GameManage">管理</sys:String>
     <sys:String x:Key="Setup.Ui.FeatureHide.Item.InstanceSelect">实例管理</sys:String>
     <sys:String x:Key="Setup.Ui.FeatureHide.Item.InstanceSelect.ToolTip">隐藏启动按钮下方的实例选择与实例设置入口。</sys:String>
+    <sys:String x:Key="Setup.Ui.FeatureHide.Item.Installation">安装包</sys:String>
     <sys:String x:Key="Setup.Ui.FeatureHide.Item.Java">Java</sys:String>
     <sys:String x:Key="Setup.Ui.FeatureHide.Item.Language">语言</sys:String>
     <sys:String x:Key="Setup.Ui.FeatureHide.Item.Launch">启动</sys:String>
@@ -3826,4 +3840,6 @@
     <sys:String x:Key="Setup.Ui.Background.ImageLoadFailed">图片加载失败，尝试将文件作为视频播放：{0}</sys:String>
     <sys:String x:Key="Setup.Ui.Background.PauseVideo">游戏启动后暂停视频背景，游戏退出后重新播放</sys:String>
     <sys:String x:Key="Setup.Ui.Background.PauseVideo.ToolTip">若启用此项设置，游戏时将无法刷新背景</sys:String>
+    <sys:String x:Key="Setup.Ui.Background.HardwareAcceleration">视频背景使用硬件加速解码</sys:String>
+    <sys:String x:Key="Setup.Ui.Background.HardwareAcceleration.ToolTip">优先使用 FFmpeg 硬件解码以降低 CPU 占用；硬件不可用时自动回退到软件解码。硬件解码可能增加显存占用。</sys:String>
 </ResourceDictionary>

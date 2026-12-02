@@ -244,7 +244,7 @@ public partial class PageInstanceCompResource
     public override void OnNavigatedFrom()
     {
         _searchTimer.Stop();
-        _swipeSelector.Cancel();
+        UpdateSelection(ViewModel.ClearSelection);
     }
 
     public void Refresh()
@@ -391,7 +391,6 @@ public partial class PageInstanceCompResource
             page.ViewModel.SetCurrentFolder(string.Empty);
             page.ViewModel.ClearSelection();
             page.ReloadList();
-            HintService.Show(Hints.Info(Lang.Text("Instance.Left.Refreshing"), false));
         }
     }
 

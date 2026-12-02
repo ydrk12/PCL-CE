@@ -44,10 +44,13 @@ jobs:
           else
             echo "::warning::SYNC_TOKEN is not configured. Ordinary source sync works, but future upstream workflow changes need Contents and Workflows write permissions."
           fi
-      - name: Test source compatibility and release discovery
-        env:
-          PYTHONPATH: .github/personal/tests
-        run: python3 -m unittest test_release.SourcePatchTests test_release.DiscoveryTests test_release.SyncPermissionTests -v
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          dotnet-version: 8.0.x
+      - name: Build patcher and test source, binaries and release discovery
+        run: |
+          dotnet build .github/personal/RegionPatch --configuration Release
+          python3 -m unittest discover -s .github/personal/tests -v
       - name: Sync upstream and discover stable releases
         id: discover
         env:

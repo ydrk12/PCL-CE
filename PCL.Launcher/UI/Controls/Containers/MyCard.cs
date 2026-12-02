@@ -165,7 +165,7 @@ public class MyCard : Grid
             {
                 HorizontalAlignment = HorizontalAlignment.Left,
                 VerticalAlignment = VerticalAlignment.Top,
-                Margin = new Thickness(15d, 10d, 0d, 0d),
+                Margin = new Thickness(15d, 12d, 0d, 0d),
                 FontWeight = FontWeight.Bold,
                 FontSize = 13d,
                 IsHitTestVisible = false,
@@ -701,6 +701,17 @@ public class MyCard : Grid
         ActualThemeVariantChanged += _OnActualThemeVariantChanged;
         _ApplyThemeBrushes();
         Init();
+        SeedSharedSize();
+    }
+
+    private void SeedSharedSize()
+    {
+        if (!IsSwapped || SwapControl is null)
+            return;
+        var isVisible = SwapControl.IsVisible;
+        SwapControl.IsVisible = true;
+        SwapControl.Measure(Size.Infinity);
+        SwapControl.IsVisible = isVisible;
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
