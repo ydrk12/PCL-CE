@@ -161,6 +161,15 @@ class SourcePatchTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "layout"):
                     release.policy_path("dev")
 
+    def test_unmodified_release_requires_both_audited_region_files(self):
+        entries = "\n".join(f"100644 blob {sha}\t{name}" for name, sha in release.OPEN_REGION_BLOBS.items())
+        with mock.patch.object(release, "git", return_value=entries):
+            self.assertTrue(release.upstream_already_allows_downloads("dev", release.BRIDGE))
+            self.assertFalse(release.upstream_already_allows_downloads("dev", release.POLICY))
+        for changed in (entries.splitlines()[0], entries.replace("100644", "100755", 1)):
+            with mock.patch.object(release, "git", return_value=changed):
+                self.assertFalse(release.upstream_already_allows_downloads("dev", release.BRIDGE))
+
 
 class SyncPermissionTests(unittest.TestCase):
     def test_workflow_permission_failure_has_actionable_message(self):

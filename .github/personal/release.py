@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import tempfile
 import urllib.error
@@ -20,6 +21,12 @@ BRANCH = "personal"
 BASELINE = "2026-10-20T12:47:51Z"
 POLICY = "Plain Craft Launcher 2/Modules/Minecraft/RestrictedFeaturePolicy.cs"
 BRIDGE = "PCL.Launcher/UI/Bridges/RestrictedFeaturesBridge.cs"
+CORE_REGION = "PCL.Core/App/Region/RegionPolicy.cs"
+# Audited upstream 152b548f: this bridge delegates to an assessment that always allows access.
+OPEN_REGION_BLOBS = {
+    BRIDGE: "6ca5e6bbb866431e11148d86ad3ba0d53c9434b6",
+    CORE_REGION: "e50cd70a9482312e54be7848ec67e8cc7a9f4655",
+}
 TEMP_ROOT = ROOT / "work/personal-temp"
 BOT = {"GIT_AUTHOR_NAME": "github-actions[bot]", "GIT_AUTHOR_EMAIL": "41898282+github-actions[bot]@users.noreply.github.com",
        "GIT_COMMITTER_NAME": "github-actions[bot]", "GIT_COMMITTER_EMAIL": "41898282+github-actions[bot]@users.noreply.github.com"}
@@ -163,6 +170,13 @@ def policy_path(base):
     return matches[0]
 
 
+def upstream_already_allows_downloads(base, path):
+    if path != BRIDGE:
+        return False
+    entries = git("ls-tree", base, "--", *OPEN_REGION_BLOBS).splitlines()
+    return set(entries) == {f"100644 blob {sha}\t{name}" for name, sha in OPEN_REGION_BLOBS.items()}
+
+
 def patched_tree(base, overlay=False):
     # A private temporary index avoids changing the checked-out branch or user files.
     TEMP_ROOT.mkdir(parents=True, exist_ok=True)
@@ -170,10 +184,12 @@ def patched_tree(base, overlay=False):
         env = {"GIT_INDEX_FILE": str(Path(directory) / "index")}
         git("read-tree", base, env=env)
         path = policy_path(base)
-        original = git("show", f"{base}:{path}") + "\n"
-        patched = (patch_policy(original) if path == POLICY else patch_bridge(original)).encode("utf-8")
-        blob = git("hash-object", "-w", "--stdin", data=patched)
-        git("update-index", "--cacheinfo", "100644", blob, path, env=env)
+        already_open = upstream_already_allows_downloads(base, path)
+        if not already_open:
+            original = git("show", f"{base}:{path}") + "\n"
+            patched = (patch_policy(original) if path == POLICY else patch_bridge(original)).encode("utf-8")
+            blob = git("hash-object", "-w", "--stdin", data=patched)
+            git("update-index", "--cacheinfo", "100644", blob, path, env=env)
         if overlay:
             files = git("ls-files", "-z", "--", ".github/personal", ".github/workflows/personal-release.yml", "PERSONAL-FORK.md").split("\0")
             for name in filter(None, files):
@@ -181,7 +197,7 @@ def patched_tree(base, overlay=False):
                 git("update-index", "--add", "--cacheinfo", "100644", blob, name, env=env)
         else:
             names = git("diff", "--cached", "--name-only", base, env=env).splitlines()
-            if names != [path]:
+            if names != ([] if already_open else [path]):
                 raise RuntimeError("Release source tree changes more than the region policy.")
         return git("write-tree", env=env)
 
@@ -233,24 +249,32 @@ def download(asset, destination):
         raise RuntimeError("Upstream asset digest/size mismatch.")
 
 
-def source_commit(tag):
+def release_source(tag):
     setup_upstream()
     # Fetch the exact published tag, never the moving dev branch.
     git("fetch", "upstream", f"refs/tags/{tag}")
     upstream_sha = git("rev-parse", "FETCH_HEAD^{commit}")
-    tree = patched_tree(upstream_sha)
+    return upstream_sha, patched_tree(upstream_sha)
+
+
+def source_commit(tag, upstream_sha, tree):
     target = fork_tag(tag)
     ref = git("ls-remote", "origin", f"refs/tags/{target}")
     if ref:
         git("fetch", "origin", f"refs/tags/{target}")
         sha = git("rev-parse", "FETCH_HEAD^{commit}")
-        if git("rev-parse", sha + "^{tree}") != tree or git("rev-parse", sha + "^") != upstream_sha:
+        unmodified = tree == git("rev-parse", upstream_sha + "^{tree}")
+        matches = sha == upstream_sha if unmodified else (
+            git("rev-parse", sha + "^{tree}") == tree and git("rev-parse", sha + "^") == upstream_sha)
+        if not matches:
             raise RuntimeError("Existing release tag differs; refusing to overwrite it.")
     else:
-        sha = git("commit-tree", tree, "-p", upstream_sha,
-                  data=f"fix(region): allow downloads for {tag}\n".encode())
+        sha = upstream_sha
+        if tree != git("rev-parse", upstream_sha + "^{tree}"):
+            sha = git("commit-tree", tree, "-p", upstream_sha,
+                      data=f"fix(region): allow downloads for {tag}\n".encode())
         git("push", "origin", f"{sha}:refs/tags/{target}")
-    return upstream_sha, sha, policy_path(upstream_sha)
+    return sha
 
 
 def patch_archive(original, patched, report, tool):
@@ -304,6 +328,8 @@ def release(tag):
     if existing and not existing["draft"]:
         print("Already published:", target_tag)
         return
+    upstream_sha, tree = release_source(tag)
+    unmodified = tree == git("rev-parse", upstream_sha + "^{tree}")
     output = ROOT / "work" / "personal-release" / tag
     output.mkdir(parents=True, exist_ok=True)
     reports = []
@@ -321,19 +347,27 @@ def release(tag):
             patched = output / f"PCL_CE_RegionFree_Release_{architecture}{extension}"
             report = output / f"verification-{architecture}.json"
             tool = ROOT / ".github/personal/RegionPatch/bin/Release/net8.0/RegionPatch.dll"
-            if extension == ".zip":
+            if unmodified:
+                shutil.copyfile(original, patched)
+                with patched.open("rb") as stream:
+                    output_digest = hashlib.file_digest(stream, "sha256").hexdigest()
+                if "sha256:" + output_digest != assets[0]["digest"]:
+                    raise RuntimeError("Copied asset digest mismatch.")
+                report.write_text(json.dumps({"mode": "upstream-unmodified", "inputSha256": output_digest,
+                                              "outputSha256": output_digest}, indent=2), encoding="utf-8")
+            elif extension == ".zip":
                 patch_archive(original, patched, report, tool)
             else:
                 subprocess.run(["dotnet", str(tool), str(original), str(patched), str(report)], cwd=ROOT, check=True)
             info = json.loads(report.read_text())
             reports.append({"architecture": architecture, "assetId": assets[0]["id"],
                             "upstreamUrl": assets[0]["browser_download_url"], **info})
-    upstream_sha, patched_sha, path = source_commit(tag)
+    patched_sha = source_commit(tag, upstream_sha, tree)
     provenance = {"upstreamRepository": UPSTREAM, "upstreamReleaseId": upstream["id"], "upstreamTag": tag,
-                  "upstreamCommit": upstream_sha, "sourceCommit": patched_sha, "patchVersion": 1,
+                  "upstreamCommit": upstream_sha, "sourceCommit": patched_sha, "patchVersion": 0 if unmodified else 1,
                   "automationCommit": git("rev-parse", "HEAD"), "assets": reports}
     (output / "provenance.json").write_text(json.dumps(provenance, indent=2) + "\n", encoding="utf-8")
-    source_diff = git("diff", "--binary", upstream_sha, patched_sha, "--", path) + "\n"
+    source_diff = "" if unmodified else git("diff", "--binary", upstream_sha, patched_sha, "--", policy_path(upstream_sha)) + "\n"
     (output / "region-policy.patch").write_text(source_diff, encoding="utf-8", newline="\n")
     (output / "SHA256SUMS.txt").write_text("".join(
         hashlib.sha256(path.read_bytes()).hexdigest() + "  " + path.name + "\n"
@@ -346,6 +380,11 @@ def release(tag):
             "下载 x64 或 ARM64 的个人版；SHA256SUMS.txt 和 provenance.json 提供校验与修改记录。\n\n"
             "修改后的文件不适用上游的 Sigstore 签名。保留原作者署名和许可；本 fork 与上游独立。\n\n"
             f"上游提交：`{upstream_sha}`；对应补丁源码：`{patched_sha}`。")
+    if unmodified:
+        body = (f"本仓库为个人自用保留 [{tag}]({upstream['html_url']}) 的 Windows x64 和 ARM64 发布包。"
+                "对应的上游正式版源码已经放开 Minecraft 下载、安装和补全的地区限制。"
+                "安装包与官方文件的 SHA256 一致。ZIP 包请完整解压后使用。\n\n"
+                f"上游源码：`{upstream_sha}`。")
     if not existing:
         existing = api(f"repos/{FORK}/releases", "POST", {
             "tag_name": target_tag, "target_commitish": patched_sha,
