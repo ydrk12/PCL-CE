@@ -194,7 +194,8 @@ def patched_tree(base, overlay=False):
             blob = git("hash-object", "-w", "--stdin", data=patched)
             git("update-index", "--cacheinfo", "100644", blob, path, env=env)
         if overlay:
-            files = git("ls-files", "-z", "--", ".github/personal", ".github/workflows/personal-release.yml", "PERSONAL-FORK.md").split("\0")
+            files = git("ls-files", "-z", "--", ".github/personal", ".github/README.md",
+                        ".github/workflows/personal-release.yml", "PERSONAL-FORK.md").split("\0")
             for name in filter(None, files):
                 blob = git("hash-object", "-w", "--stdin", data=(ROOT / name).read_bytes())
                 git("update-index", "--add", "--cacheinfo", "100644", blob, name, env=env)
@@ -223,7 +224,7 @@ def sync():
     tree = patched_tree(upstream, overlay=True)
     if tree != git("rev-parse", "HEAD^{tree}"):
         commit = git("commit-tree", tree, "-p", current, "-p", upstream,
-                     data=f"chore(sync): follow upstream {upstream[:12]} with region patch\n".encode())
+                     data=f"chore(sync): follow upstream {upstream[:12]}\n".encode())
         git("push", "origin", f"{commit}:refs/heads/{BRANCH}")
         print("Synced personal source view to", upstream)
     else:
@@ -375,23 +376,30 @@ def release(tag):
     (output / "SHA256SUMS.txt").write_text("".join(
         hashlib.sha256(path.read_bytes()).hexdigest() + "  " + path.name + "\n"
         for path in sorted(output.iterdir()) if path.name != "SHA256SUMS.txt"), encoding="utf-8")
-    body = (f"第三方个人修改版，基于 [{tag}]({upstream['html_url']})。仅解除下载、安装与文件补全的地区限制。\n\n"
+    title = f"PCL CE {tag} · 历史地区补丁版"
+    body = (f"这是基于 [{tag}]({upstream['html_url']}) 的历史地区补丁版。"
+            "该上游版本仍有地区限制，本版本解除 Minecraft 下载、安装与文件补全的地区限制。\n\n"
             "使用官方发布程序进行定点 IL 修改；发布检查确认仅两个地区策略方法改变，其他内嵌组件保持一致。"
             "微软登录、游戏所有权校验和下载文件校验代码未修改。未自动执行真实账号登录或完整游戏启动测试。\n\n"
-            "**请关闭启动器内置自动更新，并从本 fork 下载后续版本，避免被官方程序覆盖。**\n\n"
+            "如果要继续使用这个历史补丁版本，请关闭启动器内置自动更新，以免程序被替换。\n\n"
             "运行环境要求与对应上游版本一致。ZIP 安装包需完整解压后使用，勿只取出 exe。"
             "下载 x64 或 ARM64 的个人版；SHA256SUMS.txt 和 provenance.json 提供校验与修改记录。\n\n"
             "修改后的文件不适用上游的 Sigstore 签名。保留原作者署名和许可；本 fork 与上游独立。\n\n"
             f"上游提交：`{upstream_sha}`；对应补丁源码：`{patched_sha}`。")
     if unmodified:
-        body = (f"本仓库为个人自用保留 [{tag}]({upstream['html_url']}) 的 Windows x64 和 ARM64 发布包。"
-                "对应的上游正式版源码已经放开 Minecraft 下载、安装和补全的地区限制。"
-                "安装包与官方文件的 SHA256 一致。ZIP 包请完整解压后使用。\n\n"
+        title = f"PCL CE {tag} · 上游版本存档"
+        body = (f"这是 [{tag}]({upstream['html_url']}) 的个人存档，保留上游的 Windows x64 和 ARM64 发布包。"
+                "这个版本已经无需地区补丁，安装包与官方文件的 SHA256 一致。ZIP 包请完整解压后使用。\n\n"
                 f"上游源码：`{upstream_sha}`。")
+    body += ("\n\n### 关于本仓库\n\n"
+             "这里主要用于同步上游、留存正式版，偶尔可能有少量自用修改。"
+             "本仓库最初是为解决旧版的地区限制而建，上游后来删除了地区检测代码。"
+             f"[仓库首页有完整的历史说明](https://github.com/{FORK}#为什么有这个仓库)。\n\n"
+             "请勿传播这里的个人修改版及下载链接。使用本仓库版本遇到问题，请勿到上游仓库提交 Issue 或请求支持。")
     if not existing:
         existing = api(f"repos/{FORK}/releases", "POST", {
             "tag_name": target_tag, "target_commitish": patched_sha,
-            "name": f"PCL CE {tag} · RegionFree personal", "body": body,
+            "name": title, "body": body,
             "draft": True, "prerelease": False})
     # All verification finishes before creating a draft; retries replace only draft assets.
     for asset in existing.get("assets", []):
@@ -414,7 +422,7 @@ def release(tag):
         if asset["size"] != len(content) or asset.get("digest") != "sha256:" + hashlib.sha256(content).hexdigest():
             raise RuntimeError("Uploaded asset verification failed; refusing to publish.")
     published = api(f"repos/{FORK}/releases/{existing['id']}", "PATCH", {
-        "draft": False, "body": body, "make_latest": "legacy"})
+        "draft": False, "name": title, "body": body, "make_latest": "legacy"})
     print("Published:", published["html_url"])
 
 
