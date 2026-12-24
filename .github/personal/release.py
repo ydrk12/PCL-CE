@@ -22,6 +22,7 @@ BASELINE = "2026-10-20T12:47:51Z"
 POLICY = "Plain Craft Launcher 2/Modules/Minecraft/RestrictedFeaturePolicy.cs"
 BRIDGE = "PCL.Launcher/UI/Bridges/RestrictedFeaturesBridge.cs"
 CORE_REGION = "PCL.Core/App/Region/RegionPolicy.cs"
+REGION_REMOVAL = "89bfb685a5bc40d95318570ff768252ef060b59e"
 # Audited upstream 152b548f: this bridge delegates to an assessment that always allows access.
 OPEN_REGION_BLOBS = {
     BRIDGE: "6ca5e6bbb866431e11148d86ad3ba0d53c9434b6",
@@ -163,11 +164,13 @@ def patch_bridge(source):
 
 
 def policy_path(base):
-    files = git("ls-tree", "-r", "--name-only", base).splitlines()
+    files = set(git("ls-tree", "-r", "--name-only", base, "--", POLICY, BRIDGE, CORE_REGION).splitlines())
     matches = [p for p in (POLICY, BRIDGE) if p in files]
-    if len(matches) != 1:
-        raise RuntimeError("Missing/ambiguous region policy layout; manual review required.")
-    return matches[0]
+    if len(matches) == 1:
+        return matches[0]
+    if not files and git("merge-base", base, REGION_REMOVAL) == REGION_REMOVAL:
+        return None
+    raise RuntimeError("Missing/ambiguous region policy layout; manual review required.")
 
 
 def upstream_already_allows_downloads(base, path):
@@ -184,7 +187,7 @@ def patched_tree(base, overlay=False):
         env = {"GIT_INDEX_FILE": str(Path(directory) / "index")}
         git("read-tree", base, env=env)
         path = policy_path(base)
-        already_open = upstream_already_allows_downloads(base, path)
+        already_open = path is None or upstream_already_allows_downloads(base, path)
         if not already_open:
             original = git("show", f"{base}:{path}") + "\n"
             patched = (patch_policy(original) if path == POLICY else patch_bridge(original)).encode("utf-8")
